@@ -399,6 +399,9 @@ export function songsFromProject(
       caveats: alsSong.caveats?.length ? alsSong.caveats : undefined,
       firstBarOffsetSec: prev?.firstBarOffsetSec ?? 0,
       originalKey: alsSong.key ?? prev?.originalKey,
+      recordKey: alsSong.recordKey,
+      recordBpm: alsSong.recordBpm,
+      links: alsSong.links,
       transpose: prev?.transpose ?? 0,
 
       markers: markersFrom(alsSong, prev?.markers),

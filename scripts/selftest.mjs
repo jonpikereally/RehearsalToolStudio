@@ -3777,7 +3777,7 @@ group('the file API');
     await fsp.mkdir(join(band, 'Sets', 'Empty'), { recursive: true });
     await fsp.writeFile(join(gig, 'Yellow (2026-10-07)', 'Yellow [bass].mp3'), 'x');
     const manifest = (key) => JSON.stringify({ preparedBy: 'rehearsaltool', preparedAt: '2026-10-07T00:00:00.000Z', paddingSec: 0,
-      songs: [{ folder: 'Yellow (2026-10-07)', title: 'Yellow', firstBarOffsetSec: 0, originalKey: key, tempo: 86.5, timeSignature: '4/4', durationSec: 271.91 }] });
+      songs: [{ folder: 'Yellow (2026-10-07)', title: 'Yellow', firstBarOffsetSec: 0, originalKey: key, recordKey: 'Bb', recordBpm: 87, links: { spotify: 'https://open.spotify.com/track/abc' }, tempo: 86.5, timeSignature: '4/4', durationSec: 271.91 }] });
     await fsp.writeFile(join(gig, 'set.json'), manifest('B'));
     await fsp.writeFile(join(band, 'Sets', 'Empty', 'set.json'), '{"preparedBy":"rehearsaltool","paddingSec":0,"songs":[]}');
     answer = band;
@@ -3788,7 +3788,7 @@ group('the file API');
       const publish = () => publishLibrary({ name: 'Pub', dir: band });
       const first = await publish();
       check('a publish writes the set’s song list beside its manifest',
-        (await has(sheet)) && /\r\n1,Yellow,B,86\.5,4\/4 time,4:32,,Yes,\r\n$/.test(await fsp.readFile(sheet, 'utf8')), await fsp.readFile(sheet, 'utf8').catch(() => 'none'));
+        (await has(sheet)) && /\r\n1,Yellow,B,Bb,86\.5,87,4\/4 time,4:32,,Yes,,https:\/\/open\.spotify\.com\/track\/abc,\r\n$/.test(await fsp.readFile(sheet, 'utf8')), await fsp.readFile(sheet, 'utf8').catch(() => 'none'));
       check('which is not counted as a song', first.songs === 1, String(first.songs));
       check('a set with nothing prepared in it gets none', !(await has(join(band, 'Sets', 'Empty', 'setlistinfo.csv'))));
       const old = new Date('2026-01-01T00:00:00Z');
@@ -4537,24 +4537,107 @@ group('the set as a list for people');
   const { songSheet } = await import('../src/lib/songSheet.ts');
   const song = (title, more) => ({ folder: `${title} (2026-10-08)`, title, firstBarOffsetSec: 0, tempo: 100, timeSignature: '4/4', durationSec: 60, ...more });
   const text = songSheet({ songs: [
-    song('Fix You', { originalKey: 'Eb', tempo: 136, durationSec: 299.39, tempoMap: [{ bar: 1, bpm: 136 }, { bar: 91, bpm: 140 }] }),
+    song('Fix You', { originalKey: 'Eb', recordKey: 'F', recordBpm: 138, tempo: 136, durationSec: 299.39, tempoMap: [{ bar: 1, bpm: 136 }, { bar: 91, bpm: 140 }] }),
     song('Amsterdam', { signatureMap: [{ bar: 13, timeSignature: '2/4' }, { bar: 14, timeSignature: '4/4' }, { bar: 33, timeSignature: '2/4' }, { bar: 35, timeSignature: '4/4' }, { bar: 50, timeSignature: '6/8' }] }),
-    song('Encore', { offSetlist: true, notes: 'Say "hi", then go' }),
+    song('Encore', { offSetlist: true, notes: 'Say "hi", then go', links: { appleMusic: 'https://music.apple.com/us/album/x/1?i=2', spotify: 'https://example.com/x' } }),
     song('22', { notes: '- step down\n- capo 3' }),
     { folder: 'Old one', title: 'Old one', firstBarOffsetSec: 0 },
   ] });
   const lines = text.split('\r\n');
   check('the list opens with a header a spreadsheet reads as UTF-8',
-    lines[0] === '\uFEFFOrder,Song,Key,Tempo (BPM),Time Signature,Length,Changes,In Setlist,Notes', lines[0]);
-  check('a song’s key, tempo, meter, length and tempo change are on its line',
-    lines[1] === '1,Fix You,Eb,136,4/4 time,4:59,140 BPM from bar 91,Yes,', lines[1]);
+    lines[0] === '\uFEFFOrder,Song,Key,Original Key,Tempo (BPM),Original BPM,Time Signature,Length,Changes,In Setlist,Notes,Spotify,Apple Music', lines[0]);
+  check('a song’s key and tempo sit beside the record’s, then meter, length and tempo change',
+    lines[1] === '1,Fix You,Eb,F,136,138,4/4 time,4:59,140 BPM from bar 91,Yes,,,', lines[1]);
   check('odd bars are named by meter, the way back unsaid',
-    lines[2] === '2,Amsterdam,,100,4/4 time,1:00,"2/4 in bars 13, 33–34; 6/8 from bar 50",Yes,', lines[2]);
-  check('a song off the setlist is listed without a number, its notes quoted',
-    lines[3] === ',Encore,,100,4/4 time,1:00,,No,"Say ""hi"", then go"', lines[3]);
+    lines[2] === '2,Amsterdam,,,100,,4/4 time,1:00,"2/4 in bars 13, 33–34; 6/8 from bar 50",Yes,,,', lines[2]);
+  check('a song off the setlist is listed without a number, its notes quoted, its link beside them and one to anywhere else left out',
+    lines[3] === ',Encore,,,100,,4/4 time,1:00,,No,"Say ""hi"", then go",,https://music.apple.com/us/album/x/1?i=2', lines[3]);
   check('and the count goes on past it; notes stay on one line and are no formula',
-    lines[4] === '3,22,,100,4/4 time,1:00,,Yes, - step down / - capo 3', lines[4]);
-  check('an entry from an older prepare leaves its blanks', lines[5] === '4,Old one,,,,,,Yes,', lines[5]);
+    lines[4] === '3,22,,,100,,4/4 time,1:00,,Yes, - step down / - capo 3,,', lines[4]);
+  check('an entry from an older prepare leaves its blanks', lines[5] === '4,Old one,,,,,,,,Yes,,,', lines[5]);
+}
+
+group('the RTS SONG INFO track');
+{
+  const { isRtsInfoTrack, rtsInfoIn, rtsInfoFrom, rtsInfoText } = await import('../src/lib/rtsInfo.ts');
+  const { rtsInfoClipsFor } = await import('../src/lib/rtsInfoClips.ts');
+  const { songSheet } = await import('../src/lib/songSheet.ts');
+  const { parseAlsXml, keyMarkIn, keyShiftIn } = await import('../src/lib/alsParser.ts');
+  const { addChordTrack } = await import('../src/lib/chordTrack.ts');
+  const { songInfoFor, wordsChanged } = await import('../src/lib/updatePrepared.ts');
+  const { validateManifest, applyManifest, manifestFromSongs } = await import('../src/lib/preparedSet.ts');
+  const said = (text, title) => { const r = rtsInfoIn(text, title); return [r.recordKey ?? '-', r.recordBpm ?? '-', ...r.notes].join('|'); };
+  check('the track is known by name, as made and as dragged in',
+    isRtsInfoTrack('RTS SONG INFO') && isRtsInfoTrack('ADD THIS RTS Song Info') && !isRtsInfoTrack('ADD THIS SONG INFO') && !isRtsInfoTrack(undefined));
+  check('key, tempo and notes come out of one name', said('Original: G · 104 BPM / double the intro / w/ capo, 6/8 feel') === 'G|104|double the intro|w/ capo, 6/8 feel', said('Original: G · 104 BPM / double the intro / w/ capo, 6/8 feel'));
+  for (const [text, want] of [
+    ['Original key: Bb / Original BPM: 68.5', 'Bb|68.5'], ['OG Key: f♯ minor / OG BPM 172', 'F#m|172'], ['Original: Em, 125', 'Em|125'],
+    ['Original: 95 BPM', '-|95'], ['original key A major', 'A|-'], ['Original: key · BPM', '-|-'],
+    ['Original ending, not the radio edit', '-|-|Original ending, not the radio edit'], ['Notes: watch Jay', '-|-|watch Jay'],
+    ['Changes: Jay to acoustic', '-|-|Changes: Jay to acoustic'], ['Ours: slower than the record', '-|-|Ours: slower than the record'],
+    ['Spotify: link / Apple Music: / Spotify: ask Jay', '-|-|Spotify: ask Jay'], ['Spotify: https://evil.example/x', '-|-|Spotify: https://evil.example/x'],
+  ]) check(`“${text}” is read for what it is`, said(text) === want, said(text));
+  check('the song’s own title at the front is not a note', said('22 / Original: G', '22') === 'G|-');
+  check('two clips on one song add up, the first to say a thing having it',
+    JSON.stringify(rtsInfoFrom(['Original: G', 'Original: A · 90 BPM / go', 'go'])) === JSON.stringify({ notes: ['go'], recordKey: 'G', recordBpm: 90 }));
+  check('what is written reads back, a blank as nothing',
+    rtsInfoText({ recordKey: 'G', recordBpm: 104, notes: 'go' }) === 'Original: G · 104 BPM / Notes: go / Spotify: link / Apple Music: link' && said(rtsInfoText({})) === '-|-', rtsInfoText({}));
+  const spotify = 'https://open.spotify.com/track/abc';
+  const appleMusic = 'https://music.apple.com/us/album/x/1?i=2';
+  const everything = rtsInfoText({
+    order: 6, title: 'Mean / Live', key: 'F#m', tempo: 82.5, meter: '4/4 time', length: '3:58', inSetlist: true, recordKey: 'E', recordBpm: 164,
+    changes: '90 BPM from bar 9.5; 2/4 in bars 13, 33–34, 50 on; 6/8 from bar 60', notes: 'banjo starts\nNotes: watch Jay / go', links: { spotify, appleMusic },
+  });
+  check('a clip says all the sheet does but its number, the links last',
+    everything === `Mean / Live / Ours: F#m · 82.5 BPM · 4/4 time · 3:58 / Changes: 90 BPM from bar 9.5; 2/4 in bars 13, 33–34, 50 on; 6/8 from bar 60 / In setlist / Original: E · 164 BPM / Notes: banjo starts / watch Jay / go / Spotify: ${spotify} / Apple Music: ${appleMusic}`, everything);
+  const back = (title, text = everything) => JSON.stringify(rtsInfoIn(text, title));
+  const typedPart = JSON.stringify({ notes: ['banjo starts', 'watch Jay', 'go'], recordKey: 'E', recordBpm: 164, links: { appleMusic, spotify } });
+  check('and gives back only what is typed there, the song renamed or not', back('mean / live') === typedPart && back('Meaner', everything.replace(' / Live', '')) === typedPart, back('mean / live'));
+  check('a clip from when they were numbered reads the same', back('Mean / Live', `6. ${everything}`) === typedPart && back('Meaner', `6. ${everything.replace(' / Live', '')}`) === typedPart);
+  check('a note typed in front of the title is kept', rtsInfoIn('go / Mean / Ours: Eb · 82 BPM · 4/4 time / Original: E', 'Mean').notes.join() === 'go');
+  check('a link is known bare', JSON.stringify(rtsInfoIn(`${spotify} / go`)) === JSON.stringify({ notes: ['go'], links: { spotify } }));
+  check('and no wording Studio writes is a key change to an older Studio', keyMarkIn(everything) === null && keyShiftIn(everything) === null && keyMarkIn(rtsInfoText({})) === null);
+
+  const clip = (id, beat, end, name) => `<MidiClip Id="${id}" Time="${beat}"><CurrentStart Value="${beat}" /><CurrentEnd Value="${end}" /><Loop><LoopStart Value="0" /></Loop><Name Value="${name}" /><Disabled Value="false" /><KeyTracks /></MidiClip>`;
+  const track = (id, name, clips) => `<MidiTrack Id="${id}"><LomId Value="0" /><TrackGroupId Value="-1" /><Name><EffectiveName Value="${name}" /><UserName Value="${name}" /></Name><AutomationEnvelopes><Envelopes /></AutomationEnvelopes><DeviceChain><MainSequencer><ClipTimeable><ArrangerAutomation><Events>${clips}</Events></ArrangerAutomation></ClipTimeable></MainSequencer></DeviceChain></MidiTrack>`;
+  const set = (extra) => `<Ableton Creator="Live 12"><LiveSet><NextPointeeId Value="5000" /><Tempo><Manual Value="120" /><AutomationTarget Id="9" /></Tempo>
+    <RemoteableTimeSignature><Numerator Value="4" /><Denominator Value="4" /></RemoteableTimeSignature>
+    <Locator Id="1"><Time Value="0" /><Name Value="22 {F}" /></Locator><Locator Id="2"><Time Value="32" /><Name Value="Mean {Eb}" /></Locator><Locator Id="3"><Time Value="64" /><Name Value="AUTOSTOP" /></Locator>
+    <Tracks>
+      <GroupTrack Id="20"><TrackGroupId Value="-1" /><Name><EffectiveName Value="22" /><UserName Value="22" /><Annotation Value="Step down" /></Name></GroupTrack>
+      ${track(10, 'Cues', clip(1, 0, 4, 'Go'))}${extra}<ReturnTrack Id="59"><LomId Value="0" /></ReturnTrack></Tracks></LiveSet></Ableton>`;
+  const bare = parseAlsXml(set(''));
+  const full = parseAlsXml(set(track(11, 'RTS SONG INFO', clip(1, 0, 32, 'Original key: G / Original BPM: 104 / Step down / double the intro / https://open.spotify.com/track/abc') + clip(2, 32, 64, 'Original: E'))));
+  const [s22, mean] = full.songs;
+  check('each song has the facts of its own clip', s22.recordKey === 'G' && s22.recordBpm === 104 && mean.recordKey === 'E' && mean.recordBpm === undefined, JSON.stringify([s22.recordKey, s22.recordBpm, mean.recordKey, mean.recordBpm]));
+  check('the band’s key is still the set’s, and no key change is seen', s22.key === 'F' && mean.key === 'Eb' && !s22.keyChanges.length && !mean.keyChanges.length, JSON.stringify([s22.key, s22.keyChanges]));
+  check('its notes follow the info text, nothing said twice', s22.notes === 'Step down\ndouble the intro' && mean.notes === '', JSON.stringify(s22.notes));
+  check('a set without the track says nothing', bare.songs.every((s) => !('recordKey' in s) && !('recordBpm' in s)) && bare.songs[0].notes === 'Step down');
+
+  const entry = (p, i) => songInfoFor(p.songs[i], p, '/s.als', { folder: `${p.songs[i].title} (2026-12-29)`, firstBarOffsetSec: 0 });
+  const e22 = entry(full, 0);
+  check('they reach the manifest entry, and count as changed words', e22.recordKey === 'G' && e22.recordBpm === 104 && wordsChanged(entry(bare, 0), s22, full, '/s.als') && !wordsChanged(e22, s22, full, '/s.als'));
+  const manifest = { preparedBy: 'rehearsaltool', preparedAt: '2026-12-29T00:00:00Z', paddingSec: 0, songs: [e22] };
+  check('the manifest is checked for them', validateManifest(manifest).ok && !validateManifest({ ...manifest, songs: [{ ...e22, recordBpm: '104' }] }).ok);
+  const song = { folderPath: `/Sets/S/${e22.folder}`, title: '22' };
+  applyManifest([song], '/Sets/S/set.json', manifest);
+  check('and the library song carries them, there and back', song.links?.spotify === spotify && manifestFromSongs([song], '/Sets/S').songs[0].links?.spotify === spotify && song.recordKey === 'G' && song.recordBpm === 104 && manifestFromSongs([song], '/Sets/S').songs[0].recordBpm === 104, JSON.stringify(song));
+  applyManifest([song], '/Sets/S/set.json', { ...manifest, songs: [entry(bare, 0)] });
+  check('until the set stops saying them', song.recordKey === undefined && song.recordBpm === undefined && song.links === undefined);
+  check('a link is a changed word, and must be to the service it says', wordsChanged({ ...e22, links: undefined }, s22, full, '/s.als') && !validateManifest({ ...manifest, songs: [{ ...e22, links: { spotify: appleMusic } }] }).ok);
+
+  const made = rtsInfoClipsFor(full, ['22', 'Mean'], '/s.als', ['Mean']);
+  const madeText = made.map((c) => `${c.bar}+${c.bars} ${c.text}`).join(' | ');
+  check('the track is made with what is known, song by song, in the show or not',
+    madeText === '1+8 22 / Ours: F · 120 BPM · 4/4 time · 0:16 / Not in setlist / Original: G · 104 BPM / Notes: Step down / double the intro / Spotify: https://open.spotify.com/track/abc / Apple Music: link'
+      + ' | 9+8 Mean / Ours: Eb · 120 BPM · 4/4 time · 0:16 / In setlist / Original: E / Spotify: link / Apple Music: link', madeText);
+  const again = parseAlsXml(addChordTrack(set(''), made, 'RTS SONG INFO', full).xml);
+  const entries = (p) => JSON.stringify(p.songs.map((_, i) => entry(p, i)));
+  check('and made again says nothing new to the manifest or the sheet', entries(again) === entries(full), entries(again));
+  const [head, row] = songSheet({ songs: [entry(full, 1)] }).split('\r\n').map((l) => l.split(','));
+  check('nothing on the sheet but the order is missing from the clip', row.every((v, i) => !v || i === 0 || made[1].text.includes(head[i] === 'In Setlist' ? 'In setlist' : v)), row.join());
+  const written = parseAlsXml(addChordTrack(set(''), rtsInfoClipsFor(bare, ['22', 'Mean'], '/s.als'), 'RTS SONG INFO', bare).xml);
+  check('and one made blank reads back as blank', written.songs.every((s) => s.recordKey === undefined && s.recordBpm === undefined && !s.keyChanges.length) && written.songs[1].notes === '', JSON.stringify(written.songs.map((s) => s.notes)));
 }
 
 group('a copy holding only the added tracks');

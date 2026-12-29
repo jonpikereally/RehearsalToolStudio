@@ -1,4 +1,5 @@
 import { formatTime } from './bars.ts';
+import { LINK_SERVICES, songLinksOf, type SongLinks } from './links.ts';
 import type { PreparedManifest, PreparedSongInfo } from './preparedSet.ts';
 
 /**
@@ -9,14 +10,16 @@ import type { PreparedManifest, PreparedSongInfo } from './preparedSet.ts';
  * the same facts are laid out as one line per song in a CSV beside it, which
  * any spreadsheet opens.
  *
- * It is written from the manifest and never read back: the set in Live is
- * where a key or a note is changed, and the next publish writes the sheet
+ * It is written from the manifest and never read back, by Studio or by the
+ * band's site, which offers it as a download and reads set.json for itself.
+ * So nothing may be in the sheet that is not in the manifest. The set in Live
+ * is where a key or a note is changed, and the next publish writes the sheet
  * again to match.
  */
 
 export const SONG_SHEET_NAME = 'setlistinfo.csv';
 
-const HEADER = ['Order', 'Song', 'Key', 'Tempo (BPM)', 'Time Signature', 'Length', 'Changes', 'In Setlist', 'Notes'];
+const HEADER = ['Order', 'Song', 'Key', 'Original Key', 'Tempo (BPM)', 'Original BPM', 'Time Signature', 'Length', 'Changes', 'In Setlist', 'Notes', ...LINK_SERVICES.map((s) => s.name)];
 
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
@@ -56,6 +59,46 @@ function changesOf(song: PreparedSongInfo): string {
   return said.join('; ');
 }
 
+/** One song's line, before it is laid out: as cells here, as a clip's name in rtsInfo.ts. */
+export interface SongFacts {
+  /** Its place in the running order; a song off the setlist has none. */
+  order?: number;
+  title: string;
+  /** What the band plays it in, and at. */
+  key?: string;
+  tempo?: number;
+  /** The record's. */
+  recordKey?: string;
+  recordBpm?: number;
+  /**
+   * "4/4 time": a bare 4/4 is a date to a spreadsheet, and opens as the 4th
+   * of April.
+   */
+  meter?: string;
+  length?: string;
+  changes: string;
+  inSetlist: boolean;
+  notes: string;
+  links?: SongLinks;
+}
+
+export function songFacts(song: PreparedSongInfo, order?: number): SongFacts {
+  return {
+    order: song.offSetlist ? undefined : order,
+    title: song.title ?? song.folder,
+    key: song.originalKey,
+    tempo: song.tempo,
+    recordKey: song.recordKey,
+    recordBpm: song.recordBpm,
+    meter: song.timeSignature && `${song.timeSignature} time`,
+    length: song.durationSec === undefined ? undefined : formatTime(Math.round(song.durationSec)),
+    changes: changesOf(song),
+    inSetlist: !song.offSetlist,
+    notes: song.notes ?? '',
+    links: songLinksOf(song.links),
+  };
+}
+
 /**
  * One cell. Notes are typed by hand, so line breaks are flattened to keep a
  * song on one line, and one that opens with a dash or an equals sign gets a
@@ -72,22 +115,16 @@ function cell(value: string | number | undefined): string {
  * The set's songs as CSV, in the order they are played. Songs left off the
  * setlist are listed too, since their folders are there, but carry no number.
  *
- * A meter is written "4/4 time" because a bare 4/4 is a date to a
- * spreadsheet, and opens as the 4th of April. The mark at the very front is
- * what tells Excel the file is UTF-8.
+ * The mark at the very front is what tells Excel the file is UTF-8.
  */
 export function songSheet(manifest: Pick<PreparedManifest, 'songs'>): string {
   let order = 0;
-  const rows = manifest.songs.map((song) => [
-    song.offSetlist ? '' : ++order,
-    song.title ?? song.folder,
-    song.originalKey,
-    song.tempo,
-    song.timeSignature && `${song.timeSignature} time`,
-    song.durationSec === undefined ? '' : formatTime(Math.round(song.durationSec)),
-    changesOf(song),
-    song.offSetlist ? 'No' : 'Yes',
-    song.notes,
-  ]);
+  const rows = manifest.songs.map((song) => {
+    const f = songFacts(song, song.offSetlist ? 0 : ++order);
+    return [
+      f.order, f.title, f.key, f.recordKey, f.tempo, f.recordBpm, f.meter, f.length, f.changes,
+      f.inSetlist ? 'Yes' : 'No', f.notes, ...LINK_SERVICES.map((s) => f.links?.[s.key]),
+    ];
+  });
   return `\uFEFF${[HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
 }

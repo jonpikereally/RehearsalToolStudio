@@ -1,3 +1,4 @@
+import { LINK_SERVICES, songLinksOf, type SongLinks } from './links.ts';
 import type { ChartLane, Marker, MeterPoint, PatchClip, SamplerNote, SamplerSample, Song, TempoPoint, TimedText, Variant } from '../types';
 
 /** A song's meter changes as the manifest writes them. */
@@ -108,8 +109,14 @@ export interface PreparedSongInfo {
    * honest against its bars.
    */
   firstBarOffsetSec: number;
+  /** The key the band plays the song in, as the set gives it. The name is older than `recordKey`. */
   originalKey?: string;
-  /** Free text about the song — the info text on its group track in Live. */
+  /** The key and the tempo of the record, from the set's `RTS SONG INFO` track. */
+  recordKey?: string;
+  recordBpm?: number;
+  /** Where to hear the record, from the same track. */
+  links?: SongLinks;
+  /** Free text about the song — the info text on its group track in Live, then its `RTS SONG INFO` clip's. */
   notes?: string;
   tempoMap?: TempoPoint[];
   /**
@@ -318,6 +325,12 @@ export function validateManifest(raw: unknown): { ok: boolean; errors: string[] 
       bad('"firstBarOffsetSec" must be a number of seconds');
     }
     if (song.originalKey !== undefined && typeof song.originalKey !== 'string') bad('"originalKey" must be text');
+    if (song.recordKey !== undefined && typeof song.recordKey !== 'string') bad('"recordKey" must be text');
+    if (song.recordBpm !== undefined && typeof song.recordBpm !== 'number') bad('"recordBpm" must be a number');
+    for (const { key, hosts } of LINK_SERVICES) {
+      const address = (song.links as SongLinks | undefined)?.[key];
+      if (address !== undefined && !songLinksOf({ [key]: address })) bad(`"links.${key}" must be an https link to ${hosts[0]}`);
+    }
     if (song.renderedAt !== undefined && typeof song.renderedAt !== 'string') bad('"renderedAt" must be text');
     if (song.changelog !== undefined && !Array.isArray(song.changelog)) bad('"changelog" must be a list');
     if (song.submixesAt !== undefined && typeof song.submixesAt !== 'string') bad('"submixesAt" must be text');
@@ -426,6 +439,9 @@ export function manifestFromSongs(
         firstBarOffsetSec: song.firstBarOffsetSec ?? 0,
       };
       if (song.originalKey) info.originalKey = song.originalKey;
+      if (song.recordKey) info.recordKey = song.recordKey;
+      if (song.recordBpm) info.recordBpm = song.recordBpm;
+      if (song.links) info.links = song.links;
       if (song.notes) info.notes = song.notes;
       if (song.tempoMap?.length) info.tempoMap = song.tempoMap;
       if (song.meterMap?.length) info.signatureMap = signatureMapOf(song.meterMap);
@@ -500,6 +516,10 @@ export function applyManifest(
     }
     song.firstBarOffsetSec = info.firstBarOffsetSec ?? song.firstBarOffsetSec;
     if (info.originalKey) song.originalKey = info.originalKey;
+    // Only the set says these, so a set that stops saying them takes them away.
+    song.recordKey = info.recordKey;
+    song.recordBpm = info.recordBpm;
+    song.links = songLinksOf(info.links);
     if (info.notes !== undefined) song.notes = info.notes || undefined;
     if (info.tempoMap?.length) song.tempoMap = info.tempoMap;
     song.meterMap = meterMapOf(info.signatureMap);

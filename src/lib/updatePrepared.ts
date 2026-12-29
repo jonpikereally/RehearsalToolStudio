@@ -4,6 +4,7 @@ import { chordProFor } from './chordPro.ts';
 import { folderOrder, lyricsFileFor, mergeSongs, songFolderBase, tempoOf } from './prepare.ts';
 import { MANIFEST_NAME, SONG_FILE_NAME, folderBaseOf, sameSong, signatureMapOf, songFileFor, type PreparedManifest, type PreparedSongInfo } from './preparedSet.ts';
 import { songBars, songLengthSec, tempoMapOf } from './infoTrack.ts';
+import { LINK_SERVICES } from './links.ts';
 import { parseNameMeta } from './scan.ts';
 import { withChangelog } from './songChangelog.ts';
 
@@ -138,6 +139,9 @@ export function keepUnasked(before: PreparedSongInfo | null | undefined, now: Pr
   return {
     ...now,
     originalKey: pick(kinds.info, 'originalKey'),
+    recordKey: pick(kinds.info, 'recordKey'),
+    recordBpm: pick(kinds.info, 'recordBpm'),
+    links: pick(kinds.info, 'links'),
     notes: pick(kinds.info, 'notes'),
     tempo: kinds.info ? now.tempo : before.tempo,
     timeSignature: kinds.info ? now.timeSignature : before.timeSignature,
@@ -242,6 +246,9 @@ export function songInfoFor(
     // The audio's key is a fact about those same files, and travels with them.
     audioKey,
     originalKey: song.key ?? undefined,
+    recordKey: song.recordKey,
+    recordBpm: song.recordBpm,
+    links: song.links,
     notes: song.notes || undefined,
     tempoMap: tempoMapOf(song, project),
     signatureMap: song.meterMap?.length ? signatureMapOf(song.meterMap) : undefined,
@@ -273,6 +280,7 @@ export function wordsChanged(entry: PreparedSongInfo, song: AlsSong, project: Al
   const wordsOf = (x: PreparedSongInfo) =>
     JSON.stringify({
       key: x.originalKey ?? null,
+      record: [x.recordKey ?? null, x.recordBpm ?? null, ...LINK_SERVICES.map((s) => x.links?.[s.key] ?? null)],
       notes: x.notes ?? '',
       tempoMap: x.tempoMap ?? [],
       signatureMap: x.signatureMap ?? [],

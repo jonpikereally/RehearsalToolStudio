@@ -231,7 +231,9 @@ first time you prepare — from the setlist or the song — and both are remembe
 Each song becomes a folder of small files under `Sets/<set>/` in the band's
 folder, with a `set.json` manifest beside them carrying the
 tempo map, sections, chords and lyrics, and a `setlistinfo.csv` listing every
-song with its key, tempo, time signature, length and notes. The whole contract,
+song with its key, tempo, time signature, length and notes, beside the key and
+tempo of the original record and links to hear it. `set.json` holds all of the
+same facts and is what the band's site reads; the CSV is for people. The whole contract,
 file by file and field by field, is in
 [docs/prepared-sets.md](docs/prepared-sets.md). The files follow one naming
 convention so nothing depends on this app to read them:
@@ -255,6 +257,11 @@ in the document above.
   `Ref Master` or similar is a reference mix, not a stem.
 - `+SECTIONS` and `+LYRICS` MIDI tracks carry section names and chord or lyric
   text as clip names.
+- An `RTS SONG INFO` MIDI track has one clip per song, named with everything
+  `setlistinfo.csv` says about it but its place in the order. Four of those facts are typed there and read
+  back: `Original: G · 104 BPM` is the record's key and tempo, then come notes for
+  the band and the `Spotify:` and `Apple Music:` links. The rest is the set's own
+  and only shown. **Set tools ▸ Song info** makes the track, or makes it again.
 - `*rig` locators carry patch changes, and are what the Patch changes tool
   writes back.
 - `Backup`, `Samples`, `Ableton Project Info` and `AbleSet` folders are never
