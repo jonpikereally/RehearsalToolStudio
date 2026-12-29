@@ -372,7 +372,9 @@ Rules the reader follows, and a writer can rely on:
   than joining it.
 - **A manifest's values replace the song's where the manifest has them.**
   Where it has none, what the library already held stays: a manifest with no
-  `patchClips` does not wipe patch changes programmed in the app.
+  `patchClips` does not wipe patch changes programmed in the app. The ones read
+  from the set's own MIDI clips — ids `als:…:midi:<n>` — are the exception: they
+  are the set's, and go when it stops sending them.
 - Markers keep the ids they already had when the bar and name match, so the
   library file does not churn on every scan.
 - **Partial runs merge.** Preparing one song reads the manifest already in
@@ -663,6 +665,10 @@ folder, one file per member per prepared set:
   and whatever else it is called; the flag is not part of the name, and is
   stripped from everything the Studio shows or writes out. Tracks with no
   mark are still guessed at from their names, as they always were.
+- Lighting is not a patch change. A track named for lights or DMX, or sitting
+  in a group that is, is listed among the rig's tracks but puts nothing in
+  `patchClips` — a fade is hundreds of control messages. Marked `+PATCH`, it
+  is taken at its word like any other.
 - Channels are the member's own: their laptop talks to their rig alone.
 
 Everything above is what the code in `src/lib/prepare.ts`, `src/lib/prints.ts`

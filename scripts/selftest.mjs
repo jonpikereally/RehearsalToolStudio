@@ -5668,6 +5668,37 @@ group('patch changes to and from the band');
   check('and the same track unmarked is not',
     !board("Ben's board").rigPatches.some((r) => r.track === "Ben's board"),
     JSON.stringify(board("Ben's board").rigPatches.map((r) => r.track)));
+
+  /*
+   * Lights go out over MIDI like a pedalboard's changes and are not them: a
+   * real set's fades came to a thousand "patch changes" a song. A front wash
+   * is known by the group it is in, having nothing of lights in its name.
+   */
+  const inGroup = (group, name) => parseAlsXml(`<Ableton Creator="Live 12"><Tempo><Manual Value="120" /><AutomationTarget Id="9" /></Tempo>
+    <RemoteableTimeSignature><Numerator Value="4" /><Denominator Value="4" /></RemoteableTimeSignature>
+    <Locator Id="1"><Time Value="0" /><Name Value="Yellow" /></Locator><Locator Id="3"><Time Value="128" /><Name Value="AUTOSTOP" /></Locator>
+    <GroupTrack Id="10"><TrackGroupId Value="-1" /><EffectiveName Value="${group}" /></GroupTrack>
+    ${out.xml.slice(out.xml.indexOf('<MidiTrack Id='), out.xml.indexOf('<ReturnTrack'))
+      .replace(/<EffectiveName Value="ADD THIS RIG Alex \(Quad Cortex\) \+PATCH"/, `<EffectiveName Value="${name}"`)
+      .replace(/<TrackGroupId Value="-1" \/>/, '<TrackGroupId Value="10" />')}
+  </Ableton>`).songs[0];
+  const sent = (group, name) => inGroup(group, name).rigPatches.filter((r) => r.track === name.replace(/ \+PATCH$/, '')).length;
+  check('a pedalboard track in a MIDI group is still read', sent('MIDI', 'MIDI - Quad Cortex') > 0);
+  check('a lights track sends no patch changes', sent('MIDI', 'MIDI - Lights') === 0 && sent('LIGHTS', 'Lights FX Energy') === 0 && sent('MIDI', 'MIDI - DMX') === 0);
+  check('nor does a front wash in the lights group', sent('LIGHTS', 'MIDI - Front Wash') === 0);
+  check('but it is still one of the rig\'s tracks', inGroup('LIGHTS', 'MIDI - Front Wash').rigTracks.some((t) => t.name === 'MIDI - Front Wash'));
+  check('a lights track marked +PATCH is taken at its word', sent('LIGHTS', 'MIDI - Lights +PATCH') > 0);
+  check('and a pedalboard is not lights for being in a group called that', sent('City Lights', 'MIDI - Kemper') > 0);
+
+  const { programmedHere } = await import('../src/lib/alsImport.ts');
+  const { applyManifest } = await import('../src/lib/preparedSet.ts');
+  const fromSet = { id: 'als:x:midi:0', bar: 1, patch: { channel: 1, controls: [{ cc: 21, value: 0 }] } };
+  const typed = { id: 'p_1', bar: 5, patch: { channel: 1, program: 3 } };
+  check('a set that stops sending changes keeps only the ones programmed here',
+    JSON.stringify(programmedHere([fromSet, typed])) === JSON.stringify([typed]) && programmedHere([fromSet]) === undefined && programmedHere(undefined) === undefined);
+  const held = { id: 's', title: 'Yellow', folderPath: 'Set/Yellow', markers: [], variants: [], patchClips: [fromSet, typed] };
+  applyManifest([held], 'Set/set.json', { preparedBy: 'rehearsaltool', songs: [{ folder: 'Yellow', title: 'Yellow' }] });
+  check('and so does one read from its set.json', JSON.stringify(held.patchClips) === JSON.stringify([typed]), JSON.stringify(held.patchClips));
 }
 
 /* ------------------------- what a run says it wrote ------------------------ */

@@ -1392,6 +1392,21 @@ export function parseAlsXml(xml: string): AlsProject {
    * tracks — which is a guess, and the mark is how a set stops guessing.
    */
   const RIG_TRACK = /\b(midi|rig|patch(es)?|program|pc|video|vid|timecode|tc|ltc|smpte|light(s|ing)?|cortex|helix|kemper|axe|autotune|tuner)\b/i;
+  /*
+   * The lighting desk's tracks are the rig's too — the set sends them — but
+   * what they send is not a patch change. A fade is hundreds of control
+   * messages, and nobody's pedalboard wants one of them. A front wash says
+   * nothing of lights in its own name, so the group it is in is asked as well.
+   */
+  const LIGHTS = /\b(lights?|lighting|dmx)\b/i;
+  const PEDALBOARD = /\b(rig|patch(es)?|program|pc|cortex|helix|kemper|axe)\b/i;
+  const sendsLight = (t: Track): boolean => {
+    if (sendsPatches(t.name)) return false;
+    if (LIGHTS.test(t.name)) return true;
+    // A pedalboard says so itself, whatever it is filed under: a song can be called City Lights.
+    if (PEDALBOARD.test(t.name)) return false;
+    return LIGHTS.test(tracks.find((g) => g.id === t.groupId)?.name ?? '');
+  };
   const NOT_RIG = /^(song|arrangement|tempo track|click|cue|cues)$|\+\s*(lyrics|sections)\b|\bslates?\b/i;
   const VIDEO_FILE = /\.(mp4|mov|m4v|avi|mkv|webm)$/i;
   const rigTrackDefs = tracks
@@ -1407,7 +1422,7 @@ export function parseAlsXml(xml: string): AlsProject {
       // The mark says what the track is; it is not part of what it is called.
       const name = withoutPatchFlag(t.name);
       if (t.kind === 'MidiTrack') {
-        return { name, kind: 'midi' as const, clips: clipsOf(t.chunk, 'MidiClip', 'clip'), patches: midiPatchesOf(t) };
+        return { name, kind: 'midi' as const, clips: clipsOf(t.chunk, 'MidiClip', 'clip'), patches: sendsLight(t) ? [] : midiPatchesOf(t) };
       }
       const raw = clipsOfTrack(t);
       const kind = raw.some((c) => VIDEO_FILE.test(c.path)) || /\b(video|vid)\b/i.test(t.name) ? 'video' as const : 'audio' as const;

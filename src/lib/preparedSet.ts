@@ -1,3 +1,4 @@
+import { programmedHere } from './alsImport.ts';
 import { LINK_SERVICES, songLinksOf, type SongLinks } from './links.ts';
 import type { ChartLane, Marker, MeterPoint, PatchClip, SamplerNote, SamplerSample, Song, TempoPoint, TimedText, Variant } from '../types';
 
@@ -526,8 +527,9 @@ export function applyManifest(
     if (info.chords?.length) song.chords = info.chords;
     if (info.lanes?.length) song.lanes = info.lanes;
     // Set-wins-else-keep, the same bargain the direct importer strikes: a
-    // manifest with none must not wipe what was programmed in the app.
-    if (info.patchClips?.length) song.patchClips = info.patchClips;
+    // manifest with none must not wipe what was programmed in the app. What was
+    // read from the set's own MIDI is not that, and goes when the set drops it.
+    song.patchClips = info.patchClips?.length ? info.patchClips : programmedHere(song.patchClips);
     if (info.markers?.length) song.markers = markersFrom(info.markers, song.markers);
     // The song's history goes to the band's library as the set has it.
     if (info.changelog?.length) song.changelog = info.changelog;
