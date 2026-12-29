@@ -1,3 +1,4 @@
+import { LINK_SERVICES } from './links.ts';
 import type { PreparedPart, PreparedSongInfo } from './preparedSet.ts';
 
 /**
@@ -182,6 +183,16 @@ export function songChanges(prev: PreparedSongInfo, next: PreparedSongInfo): str
     out.push(
       next.originalKey ? (prev.originalKey ? `Key ${prev.originalKey} → ${next.originalKey}` : `Key set to ${next.originalKey}`) : 'Key removed',
     );
+  }
+  if ((prev.recordKey ?? null) !== (next.recordKey ?? null)) {
+    out.push(next.recordKey ? `Original key ${prev.recordKey ? `${prev.recordKey} → ` : 'set to '}${next.recordKey}` : 'Original key removed');
+  }
+  if ((prev.recordBpm ?? null) !== (next.recordBpm ?? null)) {
+    out.push(next.recordBpm ? `Original tempo ${prev.recordBpm ? `${prev.recordBpm} → ` : 'set to '}${next.recordBpm} BPM` : 'Original tempo removed');
+  }
+  for (const { key, name } of LINK_SERVICES) {
+    const [was, is] = [prev.links?.[key], next.links?.[key]];
+    if (was !== is) out.push(`${name} link ${is ? (was ? 'changed' : 'added') : 'removed'}`);
   }
   if (prev.bars !== undefined && next.bars !== undefined && Math.abs(prev.bars - next.bars) > 1e-3) {
     out.push(`Length ${prev.bars} → ${next.bars} bars`);

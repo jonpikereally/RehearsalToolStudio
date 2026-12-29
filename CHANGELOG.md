@@ -7,6 +7,10 @@ ids: they change when a commit is amended, and the log would go stale in the wri
 
 ## 2026-12-29
 
+**Say what a song was on the record: original key, BPM, links, in a clip per song**
+
+The key and tempo the band plays are in the Ableton set. The record's are not, and neither is where to hear it, so nobody could see how far a cover sits from the original. They now live on a MIDI track called RTS SONG INFO, one clip per song, the clip's name saying everything the song's line in setlistinfo.csv says but its place in the order, which moves from show to show while the clip stays put:
+
 **Write each set's songs as a CSV a person can open, setlistinfo.csv**
 
 What the band asks about a song — its key, how fast it goes, anything to watch for — was only in set.json, which nobody in the band is going to read. Each set folder now has a setlistinfo.csv beside it: one line per song in the running order, with its key, tempo, time signature, length, any tempo or meter that moves inside the song, whether it is on the setlist, and the notes from Live.

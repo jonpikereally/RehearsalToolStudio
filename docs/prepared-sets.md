@@ -280,6 +280,9 @@ way a hand-made folder would.
       "durationSec": 271.06,
       "firstBarOffsetSec": 0.0261,
       "originalKey": "G",
+      "recordKey": "A",
+      "recordBpm": 85,
+      "links": { "spotify": "https://open.spotify.com/track/…", "appleMusic": "https://music.apple.com/…" },
       "notes": "Piano intro. Watch the drummer for the stop.",
       "tempoMap": [{ "bar": 1, "bpm": 85 }, { "bar": 41, "bpm": 90 }],
       "signatureMap": [{ "bar": 25, "timeSignature": "2/4" }, { "bar": 26, "timeSignature": "4/4" }],
@@ -339,8 +342,11 @@ way a hand-made folder would.
 | `songs[].bars` | no | the song's length in bars: from its first bar to where it ends, at the next song's locator or its stop. Fractional when the end sits mid-bar. A set prepared before September 2026 said one bar more than this — the bar line the song ends on was counted as a bar it plays |
 | `songs[].durationSec` | no | the song's length in seconds, through its tempo map — the same bars, timed. The files are this long (plus the lead-in); earlier sets overstated it by a bar the same way |
 | `songs[].firstBarOffsetSec` | no | seconds from the start of each file to the downbeat of bar 1 |
-| `songs[].originalKey` | no | the key the set gave the song |
-| `songs[].notes` | no | free text about the song, from the info text of its group track in Live; line breaks kept, worth showing as typed |
+| `songs[].originalKey` | no | the key the set gave the song: the one **the band plays**. The name is older than `recordKey` and does not mean the record's |
+| `songs[].recordKey` | no | the key of the **record**, as `F#m`, from the song's clip on the set's `RTS SONG INFO` track |
+| `songs[].recordBpm` | no | the tempo of the **record**, from the same clip, as typed: a source that counts double time says 170 for a song `tempo` calls 85 |
+| `songs[].links` | no | exactly which recording, from the same clip: `{spotify?, appleMusic?}`, each an `https` address on that service's own host (`open.spotify.com`, `spotify.link`, `music.apple.com`, `geo.music.apple.com`). A song nobody has linked has none; Studio does not make up a search |
+| `songs[].notes` | no | free text about the song, from the info text of its group track in Live, then whatever else its `RTS SONG INFO` clip says; line breaks kept, worth showing as typed |
 | `songs[].tempoMap` | no | `{bar, bpm}` list, 1-based bars; the full map, first entry included |
 | `songs[].signatureMap` | no | `{bar, timeSignature}` list of the meter changes inside the song, bar 1 being `timeSignature`. Every bar in the entry — this, `tempoMap`, `markers`, `chords`, `lanes`, `bars` — is counted as played, each bar in the meter in force there: after a single bar of 2/4 at bar 25, bar 26 is the next downbeat. Time runs bar by bar through both maps: a bar lasts its meter's quarter notes (`num × 4 / den`) at the tempo in force |
 | `songs[].markers` | no | `{bar, name}` list of sections |
@@ -380,16 +386,38 @@ Rules the reader follows, and a writer can rely on:
 ## `setlistinfo.csv`
 
 The set as a list for a person to open in a spreadsheet: one line per song in
-the running order, with `Order`, `Song`, `Key`, `Tempo (BPM)`,
-`Time Signature`, `Length`, `Changes` (tempos and meters that move inside the
-song), `In Setlist` and `Notes`. Songs marked `offSetlist` are at the end with
-no number.
+the running order, with `Order`, `Song`, `Key`, `Original Key` (the record's),
+`Tempo (BPM)`, `Original BPM`, `Time Signature`, `Length`, `Changes` (tempos and meters that move inside the
+song), `In Setlist`, `Notes`, and the `Spotify` and `Apple Music` links. Songs
+marked `offSetlist` are at the end with no number. `Order` is the order of
+`songs[]`, which is AbleSet's setlist where the project has one and the
+arrangement's where it has none.
 
-It says nothing `set.json` does not, and is written from it on every publish,
-for every set in the band's folder. **Nothing reads it back**: an edit made in
-it is lost at the next publish, so a key or a note is changed in the Ableton
-set. A reader should ignore it. A blank key is a song the Ableton set gives no
-key for.
+`set.json` holds every fact in it, and it is written from there on every
+publish, for every set in the band's folder. **Nothing reads it back**: an edit
+made in it is lost at the next publish, so a key or a note is changed in the
+Ableton set. The band's site reads `set.json` and the library only, and offers
+this file as it stands for a member to download. A blank key is a song the
+Ableton set gives no key for.
+
+## The `RTS SONG INFO` track
+
+A MIDI track of that name in the Ableton set, one clip per song, the clip's
+name saying what the song's line in `setlistinfo.csv` says apart from its
+`Order`, parts divided by ` / `:
+
+```
+Mean / Ours: Eb · 82 BPM · 4/4 time · 3:58 / In setlist / Original: E · 164 BPM / Notes: banjo starts / Spotify: https://… / Apple Music: https://…
+```
+
+| Part | Read back |
+| --- | --- |
+| `Mean`, `Ours: …`, `Changes: …`, `In setlist` or `Not in setlist` | no: the set decides these, and the clip only shows them as they were when it was written |
+| `Original: E · 164 BPM` | `recordKey`, `recordBpm` |
+| `Spotify: …`, `Apple Music: …` | `links` |
+| `Notes: …`, and any part not listed here | `notes` |
+
+Every part is optional and `Original key: E / Original BPM: 164` is read too.
 
 ## `song.json`
 
@@ -413,6 +441,9 @@ are sure to be there:
   "bars": 96,
   "durationSec": 271.06,
   "originalKey": "G",
+  "recordKey": "A",
+  "recordBpm": 85,
+  "links": { "spotify": "https://open.spotify.com/track/…", "appleMusic": "https://music.apple.com/…" },
   "notes": "Piano intro. Watch the drummer for the stop.",
   "firstBarOffsetSec": 0.0261,
   "tempoMap": [], "markers": [], "chords": [], "lanes": [], "patchClips": [],

@@ -15,6 +15,8 @@ import {
 import { addSlatesTrack, type SlateClip } from '../lib/slateTrack';
 import { addChordTrack, chordClipsFor, chordNotationsIn } from '../lib/chordTrack';
 import { abletReads, DEFAULT_INFO_FIELDS, DEFAULT_INFO_TRACK, INFO_FIELD_LABEL, infoClipsFor, infoLinesFor, onSetRuler, type InfoFields } from '../lib/infoTrack';
+import { RTS_INFO_TRACK } from '../lib/rtsInfo';
+import { rtsInfoClipsFor } from '../lib/rtsInfoClips';
 import { DEFAULT_LOCATOR_FIELDS, DEFAULT_LOCATOR_TRACK, LOCATOR_FIELD_LABEL, LOCATOR_FORMAT_LABEL, locatorClipsFor, locatorTextFor, type LocatorFields, type LocatorFormat } from '../lib/locatorText';
 import { busLabel, describeFeeds, unimitatedOn } from '../lib/returnMix';
 import { runReturnMix } from '../lib/returnMixRun';
@@ -567,6 +569,36 @@ export default function SetToolsView({ shown = true }: { shown?: boolean }) {
           `${songs.length} song${songs.length === 1 ? '' : 's'}, in ${copyPath.split('/').pop()} — a copy holding only that track, ` +
           "on the set's own timeline and locators. Open it beside the set and drag the track across. The original is untouched." +
           (empty.length ? ` ${empty.length} song${empty.length === 1 ? ' had' : 's had'} nothing to say: ${empty.slice(0, 4).join(', ')}.` : ''),
+      );
+    } catch (err) {
+      setError(coded('RTS-SET-07', err));
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  /**
+   * The RTS SONG INFO track, for a set that has none: a clip per song with
+   * what the set already says of the record, or a blank to type over.
+   */
+  const addRtsInfo = async () => {
+    if (!project || !setPath) return;
+    setError(null);
+    setDone(null);
+    try {
+      const clips = rtsInfoClipsFor(project, [...selected], setPath, runningOrderTitles(library, setPath));
+      if (!clips.length) return;
+      setProgress(`Writing ${RTS_INFO_TRACK}…`);
+      const { dir, prefix, base } = await destination();
+      const result = addChordTrack(await inflateAls(await setBytes()), clips, RTS_INFO_TRACK, project);
+      const only = keepOnlyAdded(result.xml, [result.trackName]);
+      const gz = new Blob([only.xml]).stream().pipeThrough(new CompressionStream('gzip'));
+      const copyPath = `${prefix}${base.replace(/\.als$/i, '')} (rts song info).als`;
+      await local.writeFile(dir, '', copyPath, await new Response(gz).blob());
+      setDone(
+        `${result.clipsWritten} clip${result.clipsWritten === 1 ? '' : 's'} on a “${result.trackName}” track in ${copyPath.split('/').pop()} — ` +
+          "a copy holding only that track, on the set's own timeline and locators. Open it beside the set, drag the track across in place of any older one, " +
+          'and type what is still blank into each clip’s name. The original is untouched.',
       );
     } catch (err) {
       setError(coded('RTS-SET-07', err));
@@ -1135,6 +1167,22 @@ export default function SetToolsView({ shown = true }: { shown?: boolean }) {
                   <div style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>
                     Writes a copy of the set named “… (info).als” with the new track; the original is
                     never touched. Run it again after a change and the copy is rewritten.
+                  </div>
+                  <div className="field stacked">
+                    <label>
+                      Song info clips
+                      <span className="hint">
+                        A MIDI track called {RTS_INFO_TRACK}, one clip per song, named with everything setlistinfo.csv says
+                        about it but its place in the order. The original key and BPM, the notes and the Spotify and Apple Music links are yours to type
+                        there, and go to Rehearsal Tool and the CSV. The rest comes from the set: make the track again to
+                        bring it up to date, and what you typed is kept.
+                      </span>
+                    </label>
+                    <div className="btn-row">
+                      <button className="btn" disabled={!!progress || selected.size === 0} onClick={() => void addRtsInfo()}>
+                        {`Make the ${RTS_INFO_TRACK} track`}
+                      </button>
+                    </div>
                   </div>
                 </>
               )}

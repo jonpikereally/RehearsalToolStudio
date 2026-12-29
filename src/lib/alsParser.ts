@@ -14,6 +14,8 @@ import type { Bus, Device, MeterPoint } from '../types';
 
 import { isRigLocator } from './alsPatch.ts';
 import { rigTrackMember, sendsPatches, withoutPatchFlag } from './rigTrack.ts';
+import type { SongLinks } from './links.ts';
+import { isRtsInfoTrack, noteParts, rtsInfoFrom } from './rtsInfo.ts';
 import { transposeKey } from './nashville.ts';
 import { WARP_CROSSFADE_SEC, warpMarkersIn, warpPieces, type WarpMarker } from './warp.ts';
 
@@ -49,6 +51,15 @@ export interface AlsSong {
   /** Read from the locator name where present. */
   bpm: number | null;
   key: string | null;
+  /**
+   * The record's own key and tempo, from the song's clip on the
+   * `RTS SONG INFO` track (rtsInfo.ts) — not what the band plays, which is
+   * `key` and `startBpm`. Absent when the set does not say.
+   */
+  recordKey?: string;
+  recordBpm?: number;
+  /** Where to hear the record, from the same clip. */
+  links?: SongLinks;
   /**
    * Key changes marked inside the song, in song-relative bars: a clip named
    * `Key: A` or `Key change: F#m` on any MIDI track — the song info clips
@@ -98,8 +109,9 @@ export interface AlsSong {
   caveats: string[];
   /**
    * What the set says about the song: the info text on the group track named
-   * after it, as typed in Live. "Piano intro", "watch the drummer for the
-   * stop" — the things a band writes to itself. Empty when there is none.
+   * after it, as typed in Live, then what its `RTS SONG INFO` clip adds.
+   * "Piano intro", "watch the drummer for the stop" — the things a band
+   * writes to itself. Empty when there is none.
    */
   notes: string;
   /**
@@ -1186,7 +1198,8 @@ export function keyMarkIn(text: string): string | null {
 }
 
 /**
- * Every key mark on the timeline, from the clips of every MIDI track.
+ * Every key mark on the timeline, from the clips of every MIDI track but
+ * RTS SONG INFO: "Original key: G" there is the record's key, not the set's.
  *
  * A mark either names the new key (`Key: Eb`) or says how far the song
  * moves (`KEY CHANGE +2`), which is how a band that thinks in semitones
@@ -1196,6 +1209,7 @@ export function keyMarkIn(text: string): string | null {
 function keyMarkClips(tracks: Track[]): { beat: number; key?: string; shift?: number }[] {
   const out: { beat: number; key?: string; shift?: number }[] = [];
   for (const track of tracks) {
+    if (isRtsInfoTrack(track.name)) continue;
     for (const clip of clipsOf(track.chunk, 'MidiClip')) {
       const key = keyMarkIn(clip.name);
       if (key) {
@@ -1428,6 +1442,7 @@ export function parseAlsXml(xml: string): AlsProject {
   );
   const laneDefs = laneDefinitions(tracks);
   const keyMarks = keyMarkClips(tracks);
+  const infoClips = tracks.filter((t) => isRtsInfoTrack(t.name)).flatMap((t) => clipsOf(t.chunk, 'MidiClip'));
 
   /* ------------------------------- locators ------------------------------- */
 
@@ -2002,10 +2017,17 @@ export function parseAlsXml(xml: string): AlsProject {
       keyChanges.push({ bar: mark.bar, key });
     }
 
+    const info = rtsInfoFrom(infoClips.filter(within).map((c) => c.name), meta.title);
+    const typed = group?.annotation.trim() ?? '';
+
     return {
       title: meta.title,
       raw: loc.name,
-      notes: group?.annotation.trim() ?? '',
+      // The clip repeats the info text when Studio wrote it; once is enough.
+      notes: [typed, ...info.notes.filter((n) => !noteParts(typed).includes(n))].filter(Boolean).join('\n'),
+      ...(info.recordKey ? { recordKey: info.recordKey } : {}),
+      ...(info.recordBpm ? { recordBpm: info.recordBpm } : {}),
+      ...(info.links ? { links: info.links } : {}),
       startBar: toBar(loc.beat),
       endBar: Number.isFinite(endBeat) ? toBar(endBeat) : toBar(loc.beat),
       // In the song's own meter: a 6/8 song in a 4/4 set has more of its

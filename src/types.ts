@@ -1,3 +1,5 @@
+import type { SongLinks } from './lib/links';
+
 /** Core data model. Everything here is persisted to `<root>/.rehearsal-tool.json` in Dropbox. */
 
 export type VariantId = string;
@@ -341,8 +343,13 @@ export interface Song {
    */
   firstBarOffsetSec: number;
 
-  /** Original key as written, e.g. "F#m". Purely informational. */
+  /** The key the band plays it in, as the set writes it, e.g. "F#m". Purely informational. */
   originalKey?: string;
+  /** The record's own key and tempo, when the set says (rtsInfo.ts). */
+  recordKey?: string;
+  recordBpm?: number;
+  /** Where to hear the record, when the set says; the band's site opens these. */
+  links?: SongLinks;
   /** Semitone transposition currently applied, -12..+12. */
   transpose: number;
   /**
