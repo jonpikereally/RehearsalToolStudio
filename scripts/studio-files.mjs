@@ -370,6 +370,8 @@ export function fileApi({ stateFile = STATE_FILE, pick = nativePick } = {}) {
   /** Where a prepare's previous files are kept, inside the set's folder; listings never look there. */
   const UNDO = '.undo';
   const MANIFEST = 'set.json';
+  /** The set's song list, written from the manifest (src/lib/songSheet.ts). */
+  const SONG_SHEET = 'setlistinfo.csv';
   /** A prepared set's folder — `Sets/<name>` inside a granted folder — and nothing else. */
   const preparedSetPath = (dir, set) => {
     if (typeof set !== 'string' || !/^Sets\/[^/]+$/i.test(set) || /(^|\/)\.\.?(\/|$)/.test(set)) {
@@ -522,7 +524,11 @@ export function fileApi({ stateFile = STATE_FILE, pick = nativePick } = {}) {
       }
       const kept = join(full, UNDO, MANIFEST);
       if (await there(kept)) await copyFile(kept, join(full, MANIFEST));
-      else await rm(join(full, MANIFEST), { force: true });
+      else {
+        // A first prepare undone: the list made from its manifest goes with it.
+        await rm(join(full, MANIFEST), { force: true });
+        await rm(join(full, SONG_SHEET), { force: true });
+      }
       await rm(join(full, UNDO), { recursive: true, force: true });
       return { restored, removed };
     },

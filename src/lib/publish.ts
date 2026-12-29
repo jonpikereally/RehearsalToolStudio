@@ -4,6 +4,7 @@ import { isProjectScaffolding, mergeScan } from './scan.ts';
 import type { FileEntry } from './files.ts';
 import { applyManifest, folderBaseOf, isManifestName, setFolderOf, type PreparedManifest } from './preparedSet.ts';
 import { mergeChangelogs } from './songChangelog.ts';
+import { SONG_SHEET_NAME, songSheet } from './songSheet.ts';
 import { isPreparedSet, isPrint } from './prints.ts';
 
 /**
@@ -102,6 +103,33 @@ export function setlistsFromManifests(
   return [...existing.filter((sl) => !isPreparedSetlist(sl.id)), ...made];
 }
 
+/**
+ * Each set's song list, written beside its manifest when it no longer matches.
+ *
+ * Done here because everything that changes a set folder ends in a publish —
+ * a prepare, a refresh of the words, a new running order, an undo — and
+ * because this has every set's manifest in hand, so sets prepared before the
+ * list existed get theirs too. One already right is left alone, or Dropbox
+ * would sync every set to the whole band each time. A list that cannot be
+ * written is no reason to keep the library from the band.
+ */
+async function writeSongSheets(
+  folder: local.FolderHandle,
+  manifests: { path: string; manifest: PreparedManifest }[],
+): Promise<void> {
+  for (const { path, manifest } of manifests) {
+    if (manifest?.preparedBy !== 'rehearsaltool' || !Array.isArray(manifest.songs) || !manifest.songs.length) continue;
+    const at = `${setFolderOf(path)}/${SONG_SHEET_NAME}`;
+    const sheet = songSheet(manifest);
+    const there = await local
+      .readBytes(folder, '', at)
+      .then(({ bytes }) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes))
+      .catch(() => null);
+    if (there === sheet) continue;
+    await local.writeFile(folder, '', at, new Blob([sheet], { type: 'text/csv' })).catch(() => undefined);
+  }
+}
+
 export async function publishLibrary(folder: local.FolderHandle): Promise<PublishResult> {
   const existing =
     (await local.readJson<Library>(folder, '', `/${BAND_LIBRARY}`).catch(() => null))?.data ??
@@ -150,6 +178,7 @@ export async function publishLibrary(folder: local.FolderHandle): Promise<Publis
     else delete song.changelog;
   }
   const setlists = setlistsFromManifests(songs, read, result.library.setlists ?? []);
+  await writeSongSheets(folder, read);
 
   /*
    * As the band's player reads it. A sampler part carries no path there —
