@@ -29,6 +29,7 @@ player, and both are what make the set more than a pile of audio.
   Sets/
     TS TEST FOR RTS 2026-09-02/        one prepared set, named in the Studio
       set.json                         the manifest
+      setlistinfo.csv                  the set as a list, for people
       Cruel Summer {85, G, 4-4}/       one song
         Cruel Summer [ref drums].mp3
         Cruel Summer [ref vox].mp3
@@ -375,6 +376,20 @@ Rules the reader follows, and a writer can rely on:
   `offSetlist: true`, rather than being dropped, because their files are
   still there. A change to the setlist alone (a song taken off, put back, or
   moved) rewrites `set.json` with no audio written.
+
+## `setlistinfo.csv`
+
+The set as a list for a person to open in a spreadsheet: one line per song in
+the running order, with `Order`, `Song`, `Key`, `Tempo (BPM)`,
+`Time Signature`, `Length`, `Changes` (tempos and meters that move inside the
+song), `In Setlist` and `Notes`. Songs marked `offSetlist` are at the end with
+no number.
+
+It says nothing `set.json` does not, and is written from it on every publish,
+for every set in the band's folder. **Nothing reads it back**: an edit made in
+it is lost at the next publish, so a key or a note is changed in the Ableton
+set. A reader should ignore it. A blank key is a song the Ableton set gives no
+key for.
 
 ## `song.json`
 

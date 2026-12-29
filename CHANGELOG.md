@@ -5,6 +5,12 @@ Written by `node scripts/changelog.mjs` from the commits themselves — so a cha
 logged by describing it in its commit message, not by editing this file. No commit
 ids: they change when a commit is amended, and the log would go stale in the writing.
 
+## 2026-12-29
+
+**Write each set's songs as a CSV a person can open, setlistinfo.csv**
+
+What the band asks about a song — its key, how fast it goes, anything to watch for — was only in set.json, which nobody in the band is going to read. Each set folder now has a setlistinfo.csv beside it: one line per song in the running order, with its key, tempo, time signature, length, any tempo or meter that moves inside the song, whether it is on the setlist, and the notes from Live.
+
 ## 2026-11-13
 
 **Check a set-wide reference for what silences it, as an in-song one is**

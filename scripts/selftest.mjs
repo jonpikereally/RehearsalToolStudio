@@ -3765,6 +3765,50 @@ group('the file API');
     check('leaving nothing aside', !(await has(join(set, '.undo'))));
   }
 
+  // The set's song list, written by a publish through the real file server.
+  {
+    const fsp = await import('node:fs/promises');
+    const { publishLibrary } = await import('../src/lib/publish.ts');
+    const band = join(songs, 'Pub');
+    const gig = join(band, 'Sets', 'Gig');
+    const sheet = join(gig, 'setlistinfo.csv');
+    const has = async (p) => !!(await fsp.stat(p).catch(() => null));
+    await fsp.mkdir(join(gig, 'Yellow (2026-10-07)'), { recursive: true });
+    await fsp.mkdir(join(band, 'Sets', 'Empty'), { recursive: true });
+    await fsp.writeFile(join(gig, 'Yellow (2026-10-07)', 'Yellow [bass].mp3'), 'x');
+    const manifest = (key) => JSON.stringify({ preparedBy: 'rehearsaltool', preparedAt: '2026-10-07T00:00:00.000Z', paddingSec: 0,
+      songs: [{ folder: 'Yellow (2026-10-07)', title: 'Yellow', firstBarOffsetSec: 0, originalKey: key, tempo: 86.5, timeSignature: '4/4', durationSec: 271.91 }] });
+    await fsp.writeFile(join(gig, 'set.json'), manifest('B'));
+    await fsp.writeFile(join(band, 'Sets', 'Empty', 'set.json'), '{"preparedBy":"rehearsaltool","paddingSec":0,"songs":[]}');
+    answer = band;
+    await ask('pick', { kind: 'folder' });
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => realFetch(String(url).startsWith('/') ? `${base()}${url}` : url, init);
+    try {
+      const publish = () => publishLibrary({ name: 'Pub', dir: band });
+      const first = await publish();
+      check('a publish writes the set’s song list beside its manifest',
+        (await has(sheet)) && /\r\n1,Yellow,B,86\.5,4\/4 time,4:32,,Yes,\r\n$/.test(await fsp.readFile(sheet, 'utf8')), await fsp.readFile(sheet, 'utf8').catch(() => 'none'));
+      check('which is not counted as a song', first.songs === 1, String(first.songs));
+      check('a set with nothing prepared in it gets none', !(await has(join(band, 'Sets', 'Empty', 'setlistinfo.csv'))));
+      const old = new Date('2026-01-01T00:00:00Z');
+      await fsp.utimes(sheet, old, old);
+      await publish();
+      check('a list already right is not written again', (await fsp.stat(sheet)).mtimeMs === old.getTime());
+      await fsp.writeFile(join(gig, 'set.json'), manifest('Bb'));
+      await publish();
+      check('one behind its manifest is', (await fsp.readFile(sheet, 'utf8')).includes('1,Yellow,Bb,'));
+      // A first prepare, undone: no manifest was kept, so the list goes too.
+      await fsp.rm(join(gig, 'set.json'));
+      await ask('undo-begin', { dir: band, set: 'Sets/Gig' });
+      await fsp.writeFile(join(gig, 'set.json'), manifest('B'));
+      await ask('undo-restore', { dir: band, set: 'Sets/Gig', songs: [] });
+      check('undoing a first prepare takes the list with the manifest', !(await has(sheet)) && !(await has(join(gig, 'set.json'))));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
   // A dialog opened inside a remembered folder, named by slot rather than path.
   answer = songs;
   await ask('pick', { kind: 'folder', startIn: { slot: 'songs', sub: 'Band' } });
@@ -4486,6 +4530,31 @@ group('the running order the band is given');
   check('a setlist made by hand stays; the set’s earlier one is replaced', out[0] === hand);
   check('a manifest not the studio’s makes no setlist',
     setlistsFromManifests(songs, [{ path: 'Sets/X/set.json', manifest: { preparedBy: 'someone', songs: [] } }], []).length === 0);
+}
+
+group('the set as a list for people');
+{
+  const { songSheet } = await import('../src/lib/songSheet.ts');
+  const song = (title, more) => ({ folder: `${title} (2026-10-08)`, title, firstBarOffsetSec: 0, tempo: 100, timeSignature: '4/4', durationSec: 60, ...more });
+  const text = songSheet({ songs: [
+    song('Fix You', { originalKey: 'Eb', tempo: 136, durationSec: 299.39, tempoMap: [{ bar: 1, bpm: 136 }, { bar: 91, bpm: 140 }] }),
+    song('Amsterdam', { signatureMap: [{ bar: 13, timeSignature: '2/4' }, { bar: 14, timeSignature: '4/4' }, { bar: 33, timeSignature: '2/4' }, { bar: 35, timeSignature: '4/4' }, { bar: 50, timeSignature: '6/8' }] }),
+    song('Encore', { offSetlist: true, notes: 'Say "hi", then go' }),
+    song('22', { notes: '- step down\n- capo 3' }),
+    { folder: 'Old one', title: 'Old one', firstBarOffsetSec: 0 },
+  ] });
+  const lines = text.split('\r\n');
+  check('the list opens with a header a spreadsheet reads as UTF-8',
+    lines[0] === '\uFEFFOrder,Song,Key,Tempo (BPM),Time Signature,Length,Changes,In Setlist,Notes', lines[0]);
+  check('a song’s key, tempo, meter, length and tempo change are on its line',
+    lines[1] === '1,Fix You,Eb,136,4/4 time,4:59,140 BPM from bar 91,Yes,', lines[1]);
+  check('odd bars are named by meter, the way back unsaid',
+    lines[2] === '2,Amsterdam,,100,4/4 time,1:00,"2/4 in bars 13, 33–34; 6/8 from bar 50",Yes,', lines[2]);
+  check('a song off the setlist is listed without a number, its notes quoted',
+    lines[3] === ',Encore,,100,4/4 time,1:00,,No,"Say ""hi"", then go"', lines[3]);
+  check('and the count goes on past it; notes stay on one line and are no formula',
+    lines[4] === '3,22,,100,4/4 time,1:00,,Yes, - step down / - capo 3', lines[4]);
+  check('an entry from an older prepare leaves its blanks', lines[5] === '4,Old one,,,,,,Yes,', lines[5]);
 }
 
 group('a copy holding only the added tracks');
