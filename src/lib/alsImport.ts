@@ -409,11 +409,12 @@ export function songsFromProject(
        * The set wins when it carries any, since editing it there is the point
        * of writing them there. When it carries none the library's are kept —
        * otherwise a scan of a set nobody has written to yet would wipe changes
-       * programmed in the app.
+       * programmed in the app. Only those: one read from the set's own MIDI is
+       * the set's to take away, and goes when the set stops sending it.
        */
       patchClips: alsSong.rigMarks?.length || alsSong.rigPatches?.length
         ? [...clipsFromMarks(alsSong.rigMarks ?? [], id), ...clipsFromRig(alsSong.rigPatches ?? [], id)].sort((a, b) => a.bar - b.bar)
-        : prev?.patchClips,
+        : programmedHere(prev?.patchClips),
       rig: alsSong.rigTracks?.length
         ? alsSong.rigTracks.map((t) => ({
             name: t.name,
@@ -549,6 +550,12 @@ export function clipsFromRig(patches: AlsRigPatch[], songId: string): PatchClip[
 /** Whether a patch clip came from a MIDI clip in the set rather than being programmed here. */
 export function isFromMidiClip(clip: Pick<PatchClip, 'id'>): boolean {
   return /^als:.*:midi:\d+$/.test(clip.id);
+}
+
+/** What is left of a song's patch changes when its set sends none: the ones programmed here. */
+export function programmedHere(clips: PatchClip[] | undefined): PatchClip[] | undefined {
+  const kept = clips?.filter((clip) => !isFromMidiClip(clip));
+  return kept?.length ? kept : undefined;
 }
 
 export function clipsFromMarks(marks: { bar: number; name: string }[], songId: string): PatchClip[] {

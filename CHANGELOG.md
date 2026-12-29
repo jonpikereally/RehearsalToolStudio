@@ -7,6 +7,10 @@ ids: they change when a commit is amended, and the log would go stale in the wri
 
 ## 2026-12-29
 
+**Leave lighting out of a song's patch changes**
+
+A set's lights go out over MIDI like a pedalboard's changes, and were read as them: every step of every fade a patch change, from 650 to 1,900 a song in a set with none. The band's site stops at 500 and says so on every song, a rig turned on there would be sent the lights, and they were most of set.json.
+
 **Say what a song was on the record: original key, BPM, links, in a clip per song**
 
 The key and tempo the band plays are in the Ableton set. The record's are not, and neither is where to hear it, so nobody could see how far a cover sits from the original. They now live on a MIDI track called RTS SONG INFO, one clip per song, the clip's name saying everything the song's line in setlistinfo.csv says but its place in the order, which moves from show to show while the clip stays put:
